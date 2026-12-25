@@ -317,13 +317,56 @@ const sender=room=>{
   p.on('error',e=>{if(e.type==='peer-unavailable'){st('The iPad isn\'t ready. Open the car screen there.');clearTimeout(retry);retry=setTimeout(dial,4000)}});
   navigator.geolocation.watchPosition(g=>{if(c?.open)c.send(read(g.coords))},e=>st(e.code===1?'Allow location for this page, then try again.':'Waiting for GPS…'),{enableHighAccuracy:true,maximumAge:0,timeout:20000})})};
 
+// Sends small locked messages through public MQTT relays. Only someone with the key from the QR code can read or make them.
+const RELAYS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const phoneLink=async(key64,side,onMessage,onRelays)=>{
+ const te=new TextEncoder(),td=new TextDecoder(),raw=Uint8Array.from(atob(key64.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const hash=async label=>new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array([...te.encode(label),...raw])));
+ const topic='carhome/'+[...(await hash('topic')).slice(0,16)].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const key=await crypto.subtle.importKey('raw',await hash('lock'),'AES-GCM',false,['encrypt','decrypt']);
+ const out=topic+(side==='phone'?'/p':'/i'),inn=topic+(side==='phone'?'/i':'/p');
+ const str=s=>{const b=te.encode(s);return[b.length>>8,b.length&255,...b]};
+ const packet=(type,body)=>{const n=[];let l=body.length;do{let d=l%128;l=Math.floor(l/128);n.push(l?d|128:d)}while(l);return new Uint8Array([type,...n,...body])};
+ const socks=new Map();let closed=false;
+ const count=()=>onRelays([...socks.values()].filter(s=>s.up).length);
+ const read=async p=>{try{const t=td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:p.slice(0,12),additionalData:te.encode(inn)},key,p.slice(12)));onMessage(JSON.parse(t))}catch(e){}};
+ const open=url=>{if(closed)return;const w=new WebSocket(url,['mqtt']),s={w,up:false,seen:Date.now()};socks.set(url,s);w.binaryType='arraybuffer';let buf=new Uint8Array(0),ping;
+  w.onopen=()=>{const id='c'+[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');w.send(packet(0x10,[...str('MQTT'),4,2,0,40,...str(id)]));
+   ping=setInterval(()=>{if(Date.now()-s.seen>50000)w.close();else if(w.readyState===1)w.send(new Uint8Array([0xC0,0]))},15000)};
+  w.onmessage=e=>{s.seen=Date.now();const a=new Uint8Array(e.data),n=new Uint8Array(buf.length+a.length);n.set(buf);n.set(a,buf.length);buf=n;
+   for(;;){let len=0,m=1,i=1;for(;;i++){if(i>=buf.length)return;len+=(buf[i]&127)*m;m*=128;if(buf[i]<128)break}
+    const st=i+1;if(len>65536){w.close();return}if(buf.length<st+len)return;const t=buf[0]>>4,b=buf.slice(st,st+len);buf=buf.slice(st+len);
+    if(t===2){if(b[1]!==0){w.close();return}w.send(packet(0x82,[0,1,...str(inn),0]))}
+    else if(t===9){s.up=b[2]!==128;count()}
+    else if(t===3){const k=b[0]*256+b[1];read(b.slice(2+k))}}};
+  w.onclose=()=>{clearInterval(ping);s.up=false;count();if(!closed)setTimeout(()=>open(url),3000)};w.onerror=()=>w.close()};
+ RELAYS.forEach(open);
+ return{topic,close(){closed=true;socks.forEach(s=>s.w.close())},async send(o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(out)},key,te.encode(JSON.stringify(o))));
+  const m=packet(0x30,[...str(out),...iv,...c]);let n=0;socks.forEach(s=>{if(s.up&&s.w.readyState===1){s.w.send(m);n++}});return n}}};
+
+// Sends this phone's GPS to the Car Home iPad app through the relays.
+const relaySender=async k=>{
+ $('gps').hidden=false;$('shell').hidden=true;let on=false,up=0,answered=0,last=null,at=0,began=0,why='';
+ const st=t=>{if($('g-state').textContent!==t)$('g-state').textContent=t};
+ if(!crypto.subtle){st('This browser is too old. Open the link in Chrome or Safari.');return}
+ const l=await phoneLink(k,'phone',o=>{if(o&&o.here)answered=Date.now()},n=>{up=n});
+ const send=()=>{const fresh=last&&Date.now()-at<15000;l.send(fresh?{t:Date.now(),lat:last.lat,lng:last.lng,speed:last.speed,head:last.head}:{t:Date.now()})};
+ const tell=()=>{if(!on)return;const ok=Date.now()-answered<8000;
+  st(why||(!up?'Connecting to the internet…':!ok?(Date.now()-began>15000?'The iPad isn\'t answering. Check that Car Home is open there and that it has internet.':'Looking for the iPad…'):last?'Connected. The iPad has your location. Keep this page open.':'Connected to the iPad. Waiting for GPS…'))};
+ $('g-go').addEventListener('click',()=>{if(on){location.reload();return}
+  if(!navigator.geolocation){st('This browser can\'t share its location.');return}
+  on=true;began=Date.now();$('g-go').textContent='Stop sharing';awake();tell();setInterval(()=>{send();tell()},2000);
+  navigator.geolocation.watchPosition(g=>{why='';last=read(g.coords);at=Date.now();send();tell()},e=>{why=e.code===1?'Location is off. Allow location for this page and in your phone\'s settings, then reload.':'';tell()},{enableHighAccuracy:true,maximumAge:0,timeout:20000})})};
+
 let lock=null;
 const awake=async()=>{try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});document.addEventListener('click',awake);
 
 const room=location.hash.match(/^#gps-(carhome-[0-9a-f]{24})$/)?.[1];
+const linkKey=location.hash.match(/^#k-([A-Za-z0-9_-]{43})$/)?.[1];
 draw();show('home');dots();tick();setInterval(tick,5000);playing(false);
-if(room)sender(room);
+if(linkKey)relaySender(linkKey);
+else if(room)sender(room);
 else{
  if(window.L){map=L.map('map',{zoomControl:false,attributionControl:true}).setView(s.last||[20,0],s.last?14:2);map.attributionControl.setPrefix(false);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
