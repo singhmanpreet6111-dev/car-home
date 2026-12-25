@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Car home screen</title>
+<meta name="description" content="A car home screen for an iPad with a live map, music and one-tap places.">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Car Home">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
+<style>
+:root,:root[data-theme]{color-scheme:dark;--ink:#f4f8fa;--soft:#b4c5cf;--panel:rgba(18,34,48,.9);--tile:#1d3345;--field:#294559;--go:#57b0ff;--ongo:#04192b;--rail:#050c13}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0b1825;color:var(--ink);font:18px/1.35 Figtree,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer;background:none}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+a{color:inherit;text-decoration:none}
+a:active,button:active{opacity:.65}
+:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+[hidden]{display:none!important}
+#wall{position:fixed;inset:0;width:100%;height:100%}
+#shell{position:relative;height:100%;display:grid;grid-template-columns:124px minmax(0,1fr)}
+#rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px 8px}
+#clock{font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#date{font-size:15px;color:var(--soft)}
+#dock{display:grid;gap:16px;margin-block:auto}
+#dock .ico{width:78px;height:78px;border-radius:20px}
+#homeb{width:78px;height:78px;border-radius:20px;background:var(--tile);display:grid;grid-template-columns:repeat(2,20px);gap:7px;place-content:center}
+#homeb i{height:20px;border-radius:6px;background:#fff}
+main{height:100%;overflow:hidden;position:relative}
+#pages{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#pages::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;padding:clamp(16px,2.4vw,30px) clamp(16px,2.4vw,30px) 60px}
+#dots{position:absolute;bottom:4px;left:50%;translate:-50%;display:flex}
+#dots button{width:48px;height:48px;display:grid;place-items:center}
+#dots button::before{content:"";width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.38)}
+#dots [aria-current=true]::before{background:#fff}
+#drive{height:100%;min-height:600px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:16px}
+.panel{background:var(--panel);border-radius:28px;padding:clamp(18px,2vw,26px)}
+h1,h2{margin:0;line-height:1.1;font-weight:700}h1{font-size:36px}h2{font-size:23px}
+p{margin:8px 0 0;color:var(--soft)}
+#where{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:16px;align-items:center;padding:16px}
+#places{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none}
+#places button{flex:1 0 128px;min-height:86px;border-radius:20px;background:var(--tile);padding:10px 16px;text-align:left;font-size:22px;font-weight:700;display:grid;align-content:center;gap:2px}
+#places small{font-size:16px;font-weight:500;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#places .main{background:var(--go);color:var(--ongo)}#places .main small{color:#0d3350}
+#mapbox{position:relative;isolation:isolate;border-radius:28px;overflow:hidden;background:#1b2b38}
+#map{position:absolute;inset:0;background:#1b2b38;font:inherit}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brightness(.95) contrast(.88) saturate(.7)}
+.leaflet-container .leaflet-control-attribution{background:rgba(5,12,19,.8);color:#cfdce3;font-size:13px}.leaflet-control-attribution a{color:#cfdce3!important}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:52px;height:52px;line-height:52px;font-size:26px;background:#0b1825;color:#fff;border-color:#2b4256}.leaflet-bar a:hover{background:#1d3345;color:#fff}.leaflet-right .leaflet-control-attribution{margin-right:16px}
+.me{width:34px;height:34px;border-radius:50%;background:#2b8cff;border:5px solid #fff;box-shadow:0 0 0 12px rgba(43,140,255,.3)}
+.me.old{background:#7d8b95}
+.me i{position:absolute;left:50%;top:50%;width:0;height:0;margin:-31px 0 0 -9px;border:9px solid transparent;border-top:0;border-bottom:15px solid #fff;transform-origin:9px 31px}
+#mtop{position:absolute;z-index:900;left:14px;right:14px;top:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+#mtop>*{background:rgba(5,12,19,.88);border-radius:14px;padding:9px 15px;font-weight:600;font-size:16px}
+#speed{font-size:24px;font-weight:700}
+#mbtns{position:absolute;z-index:900;left:14px;bottom:30px;display:flex;gap:10px;flex-wrap:wrap}
+#mbtns button{min-height:56px;padding:0 20px;border-radius:16px;background:rgba(5,12,19,.9);font-weight:700}#mbtns .on{background:var(--go);color:var(--ongo)}
+#music{display:flex;flex-direction:column;gap:12px;padding:18px}
+#yt{position:relative;flex:1;min-height:200px;border-radius:18px;overflow:hidden;background:#0a1621}#yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ytempty{position:absolute;inset:0;margin:0;padding:18px;display:grid;place-items:center;text-align:center}
+#song{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#artist{margin:3px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px}#ctl button{min-height:72px;border-radius:20px;background:var(--field);display:grid;place-items:center}#ctl svg{width:38px;height:38px}#ctl #play{background:var(--go);color:var(--ongo)}
+#gps{position:fixed;inset:0;z-index:9;background:#0b1825;padding:28px 20px;overflow:auto}#gps>div{max-width:520px;margin:auto}#gps .btn{width:100%;margin-top:22px;min-height:84px;font-size:24px}#g-state{color:#fff;font-size:21px;font-weight:600;margin-top:22px}
+#find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+input,select{width:100%;min-height:62px;border:0;border-radius:16px;padding:0 18px;background:var(--field);font-size:20px}
+input::placeholder{color:var(--soft);opacity:1}
+.btn{display:grid;place-items:center;min-height:62px;padding:6px 26px;border-radius:16px;background:var(--field);font-weight:700;font-size:20px;text-align:center}
+.btn.main{background:var(--go);color:var(--ongo)}
+#apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:38px 16px;padding-top:18px}
+#apps>*{display:grid;justify-items:center;align-content:start;gap:12px;font-size:20px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+.ico{display:grid;place-items:center;width:132px;height:132px;border-radius:32px;background:var(--c);color:#fff;font-size:46px;font-weight:700}
+.ico svg{width:56%;height:56%}
+.over{position:absolute;inset:0;overflow-y:auto;background:#0b1825;padding:clamp(16px,2.4vw,30px)}
+.over>*{max-width:1000px;margin:0 auto 18px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.person{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 0}
+.person b{display:block;font-size:26px}
+label{display:block;font-weight:600;margin-top:16px}label input,label select{margin-top:6px;font-weight:400}
+.add{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:16px}
+.toggles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:14px}
+.toggles button{min-height:60px;border-radius:16px;background:var(--field);font-weight:600;padding:0 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
+.toggles span{font-weight:400;font-size:15px}.toggles [aria-pressed=true]{background:var(--go);color:var(--ongo)}
+#msg{color:#fff;font-weight:600}
+dialog{border:0;border-radius:32px;background:#14283a;color:var(--ink);padding:28px;width:min(860px,calc(100vw - 32px));max-height:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,6,12,.78)}
+#sheet{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:center}
+#qr{background:#fff;border-radius:22px;padding:18px;aspect-ratio:1;display:grid;place-items:center;color:#0b1825;text-align:center}
+#qr svg{width:100%;height:100%;display:block}
+#sheet .btn{margin-top:14px;width:100%}
+@media(max-width:860px){#drive{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none}#mapbox{height:46vh}#where{grid-template-columns:minmax(0,1fr)}#yt{flex:none;height:240px}}
+@media(max-width:600px){#shell{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+#rail{order:2;flex-direction:row;justify-content:space-between;padding:8px 14px}#date{display:none}#clock{font-size:24px}
+#dock{display:flex;margin:0;gap:10px}#dock .ico,#homeb{width:54px;height:54px;border-radius:15px}#homeb{grid-template-columns:repeat(2,14px);gap:5px}#homeb i{height:14px}
+#apps{grid-template-columns:repeat(2,minmax(0,1fr))}#places button{font-size:22px;padding:14px}.add,#sheet{grid-template-columns:minmax(0,1fr)}#qr{max-width:260px;margin:auto}
+.person{grid-template-columns:1fr 1fr}.person>div{grid-column:1/-1}.big{font-size:22px;padding:18px}}
+@media(prefers-reduced-motion:no-preference){#pages{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<svg id="wall" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#071421"/><stop offset=".62" stop-color="#2c5674"/></linearGradient></defs>
+<rect width="1200" height="800" fill="url(#g)"/><circle cx="905" cy="150" r="46" fill="#e9f2f6"/><circle cx="888" cy="140" r="42" fill="#10263a"/>
+<path fill="#234660" d="M0 430Q120 300 250 390T480 370T720 410T960 340T1200 420V800H0z"/>
+<path fill="#16324a" d="M0 500Q180 390 380 470T760 465T1200 480V800H0z"/>
+<path fill="#0b1d2d" d="M0 560Q300 470 640 520T1200 540V800H0z"/>
+<path fill="#050d15" d="M752 522Q690 570 740 620T560 800H1010Q900 690 850 620T768 522z"/>
+<path fill="none" stroke="#ffd9a0" stroke-width="7" stroke-dasharray="26 24" d="M762 540Q725 585 790 640T800 800"/>
+</svg>
+<div id="shell">
+<aside id="rail"><div id="clock">--:--</div><div id="date"></div><div id="dock" aria-label="Recently opened"></div>
+<button id="homeb" aria-label="Home" data-go="home"><i></i><i></i><i></i><i></i></button></aside>
+<main>
+<div id="pages">
+<section class="page" aria-label="Drive"><div id="drive">
+<div id="mapbox"><div id="map"></div><div id="mtop"><span id="mstat" role="status">No position yet</span><span id="speed" hidden></span></div>
+<div id="mbtns"><button id="m-me">Follow me</button><button id="m-phone">Use phone GPS</button></div></div>
+<div class="panel" id="music"><div id="yt"><div id="ytp"></div><p id="ytempty">Add a YouTube playlist to play it here.</p></div>
+<div><h2 id="song">No music yet</h2><p id="artist"></p></div>
+<select id="lists" aria-label="Playlist"></select>
+<div id="ctl"><button id="prev" aria-label="Previous song"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button><button id="play" aria-label="Play"></button><button id="next" aria-label="Next song"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button></div>
+<button class="btn main" id="addmusic" data-set="music">Add a playlist</button></div>
+<div class="panel" id="where"><form id="find" autocomplete="off"><input id="dest" aria-label="Destination" placeholder="Where to?" enterkeyhint="go"><button class="btn main">Go</button></form><div id="places"></div></div>
+</div></section>
+<section class="page" aria-label="Apps"><div id="apps"></div></section>
+</div>
+<div id="dots"><button data-page="0" aria-label="Drive page"></button><button data-page="1" aria-label="Apps page"></button></div>
+<section id="phone" class="over" hidden><div class="panel"><div class="head"><h1>Calls</h1><button class="btn" data-go="home">Done</button></div><div id="people"></div>
+<p>With an Android phone, call through your car's Bluetooth or use WhatsApp here. Call works only if an iPhone shares its calls with this iPad.</p></div></section>
+<section id="settings" class="over" hidden>
+<div class="panel"><div class="head"><h1>Settings</h1><button class="btn" data-go="home">Done</button></div><p>Set this up while parked. It saves on this iPad only.</p><p id="msg" role="status"></p></div>
+<div class="panel"><h2>Places</h2><label>Home address<input id="set-home"></label><label>Work address<input id="set-work"></label>
+<form class="add" id="add-place"><input id="l-name" aria-label="Place name" placeholder="Name, such as Family"><input id="l-addr" aria-label="Place address" placeholder="Address"><button class="btn main">Add</button></form><div class="toggles" id="del-places"></div></div>
+<div class="panel"><h2>Music</h2><p>In YouTube or YouTube Music, open a public or unlisted playlist, tap Share, copy the link and paste it here.</p><form class="add" id="add-list"><input id="set-music" aria-label="Playlist name" placeholder="Name, such as Driving"><input id="y-url" aria-label="YouTube link" inputmode="url" placeholder="YouTube link"><button class="btn main">Add</button></form><div class="toggles" id="del-lists"></div></div>
+<div class="panel"><h2>Navigation</h2><label>When I tap a place<select id="set-mode"><option value="phone">Show a code for my phone</option><option value="ipad">Open maps on this iPad</option></select></label>
+<label>Maps app<select id="set-map"><option value="gmaps">Google Maps</option><option value="waze">Waze</option><option value="amaps">Apple Maps</option></select></label></div>
+<div class="panel"><h2>Contacts</h2><form class="add" id="add-person"><input id="p-name" aria-label="Contact name" placeholder="Name"><input id="p-num" aria-label="Phone number" type="tel" placeholder="Number with country code"><button class="btn main">Add</button></form><div class="toggles" id="del-people"></div></div>
+<div class="panel"><h2>Apps</h2><div class="toggles" id="pick"></div>
+<form class="add" id="add-app"><input id="a-name" aria-label="App name" placeholder="Another app's name"><input id="a-url" aria-label="App web link" inputmode="url" placeholder="Its web link"><button class="btn main">Add</button></form><div class="toggles" id="del-apps"></div></div>
+<div class="panel"><h2>Screen</h2><p>To keep the iPad awake, open its Settings, then Display &amp; Brightness, then Auto-Lock, and choose Never.</p><button class="btn" id="full" style="margin-top:14px;width:100%">Full screen</button></div>
+</section>
+</main>
+</div>
+<section id="gps" hidden><div><h1>Share GPS with the iPad</h1><p>This sends your phone's location to your car screen while this page stays open. It stops when you close the page, switch apps or lock the phone.</p><button class="btn main" id="g-go">Start sharing</button><p id="g-state" role="status"></p></div></section>
+<dialog id="route" aria-labelledby="r-name"><div id="sheet"><div id="qr"></div><div><h1 id="r-name"></h1><p id="r-addr"></p><p id="r-help"></p>
+<a class="btn" id="r-open" target="_blank" rel="noopener">Open on this iPad</a><button class="btn main" id="r-done">Done</button></div></div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const icon={
+pin:'<path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 4.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z"/>',
+arrow:'<path fill="currentColor" d="M21 3 3 10.500l7.500 3L13.500 21z"/>',
+turn:'<path d="M6 21v-7a4 4 0 0 1 4-4h9m-4.500-5 5 5-5 5"/>',
+waves:'<path d="M4 8q8-4 16 1M5.500 13q7-3 13 1M7 17.500q5-2 10 1"/>',
+note:'<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500" fill="currentColor"/><circle cx="17.500" cy="16" r="2.500" fill="currentColor"/>',
+play:'<circle cx="12" cy="12" r="9"/><path fill="currentColor" d="m10 8.500 6 3.500-6 3.500z"/>',
+mic:'<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+bars:'<path d="M5 10v4M9.500 6v12M14 9v6M18.500 4v16"/>',
+book:'<path d="M12 6Q8 3 3 5v14q5-2 9 1 4-3 9-1V5q-5-2-9 1zv14"/>',
+chat:'<path fill="currentColor" d="M12 3a9 8.500 0 0 0-7.500 13L3 21l5.500-1.500A9 8.500 0 1 0 12 3z"/>',
+call:'<path fill="currentColor" d="M6.600 3 10 7.500 8 10q2 4 6 6l2.500-2L21 17.400 18.500 21Q10 21 6 15.500T3 5.500z"/>',
+set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>'};
+const base=[
+['gmaps','Google Maps','#1b7f4b','pin','https://www.google.com/maps'],
+['ytm','YouTube Music','#c01f1f','play','https://music.youtube.com/'],
+['waze','Waze','#0a7fa8','turn','https://waze.com/ul'],
+['amaps','Apple Maps','#2f6fd6','arrow','https://maps.apple.com/'],
+['spotify','Spotify','#157a3c','waves','https://open.spotify.com/'],
+['amusic','Apple Music','#d92c4c','note','https://music.apple.com/'],
+['saavn','JioSaavn','#0c7d74','bars','https://www.jiosaavn.com/'],
+['pod','Podcasts','#8a3cc0','mic','https://podcasts.apple.com/'],
+['audible','Audible','#b85a08','book','https://www.audible.com/'],
+['wa','WhatsApp','#12805f','chat','https://web.whatsapp.com/']
+].map(([id,name,c,i,url])=>({id,name,c,i,url}));
+const KEY='car-home-v1';
+let s={home:'',work:'',dest:'',map:'gmaps',hide:[],people:[],apps:[],recent:['gmaps','ytm']},old={};
+try{old=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+s={places:[],lists:[],list:0,mode:'phone',gps:false,last:null,room:'',v:1,...s,...old};
+// Version 2 starts with only the two chosen apps showing; the rest stay one tap away in Settings.
+if(s.v<2){s.hide=base.map(a=>a.id).filter(i=>i!=='gmaps'&&i!=='ytm');s.recent=['gmaps','ytm'];s.v=2}
+const say=t=>{$('msg').textContent=t;$('settings').scrollTop=0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){$('msg').textContent='This browser is blocking saved data, so changes will be lost when you close the page.'}};
+const all=()=>[...base,...s.apps];
+const shown=()=>all().filter(a=>!s.hide.includes(a.id));
+const enc=encodeURIComponent;
+const url=(q,near)=>(near
+ ?{gmaps:'https://www.google.com/maps/search/?api=1&query=',waze:'https://waze.com/ul?q=',amaps:'https://maps.apple.com/?q='}
+ :{gmaps:'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=',waze:'https://waze.com/ul?navigate=yes&q=',amaps:'https://maps.apple.com/?dirflg=d&daddr='})[s.map]+enc(q);
+const svg=i=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[i]}</svg>`;
+const ico=a=>`<span class="ico" style="--c:${a.c}">${a.i?svg(a.i):esc([...a.name][0].toUpperCase())}</span>`;
+const at=a=>`href="${esc(a.url)}" target="_blank" rel="noopener" data-app="${esc(a.id)}"`;
+const targets=()=>[
+ {name:'Home',q:s.home.trim(),set:'home',main:1},{name:'Work',q:s.work.trim(),set:'work'},
+ ...s.places.map(p=>({name:p.name,q:p.addr})),
+ {name:'Fuel',q:'fuel station',near:1},{name:'Parking',q:'parking',near:1}];
+const drawDock=()=>$('dock').innerHTML=s.recent.map(i=>shown().find(a=>a.id===i)).filter(Boolean).slice(0,3).map(a=>`<a ${at(a)} aria-label="${esc(a.name)}">${ico(a)}</a>`).join('');
+const draw=()=>{
+ $('places').innerHTML=targets().map((t,i)=>`<button type="button" ${t.q?`data-to="${i}"`:`data-set="${t.set}"`} class="${t.main?'main':''}">${esc(t.name)}<small>${t.near?'Near you':t.q?esc(t.q):'Add address'}</small></button>`).join('');
+ $('apps').innerHTML=shown().map(a=>`<a ${at(a)}>${ico(a)}${esc(a.name)}</a>`).join('')+
+  `<button data-go="phone">${ico({c:'#23833f',i:'call'})}Calls</button><button data-go="settings">${ico({c:'#566773',i:'set'})}Settings</button>`;
+ $('people').innerHTML=s.people.map(p=>`<div class="person"><div><b>${esc(p.name)}</b>${esc(p.num)}</div><a class="btn main" target="_blank" rel="noopener" href="https://wa.me/${p.num.replace(/\D/g,'')}">WhatsApp</a><a class="btn" href="tel:${esc(p.num.replace(/[^\d+]/g,''))}">Call</a></div>`).join('')||'<button class="btn main" data-set="contacts" style="margin-top:18px">Add your first contact</button>';
+ $('pick').innerHTML=base.map(a=>{const on=!s.hide.includes(a.id);return`<button type="button" data-pick="${a.id}" aria-pressed="${on}">${a.name}<span>${on?'Shown':'Hidden'}</span></button>`}).join('');
+ const del=(el,list,k)=>$(el).innerHTML=list.map((x,i)=>`<button type="button" data-del="${k}" data-i="${i}">${esc(x.name)}<span>Remove</span></button>`).join('');
+ del('del-places',s.places,'places');del('del-people',s.people,'people');del('del-apps',s.apps,'apps');del('del-lists',s.lists,'lists');
+ $('lists').innerHTML=s.lists.map((l,i)=>`<option value="${i}">${esc(l.name)}</option>`).join('');s.list=Math.min(s.list,Math.max(0,s.lists.length-1));$('lists').value=s.list;$('lists').hidden=s.lists.length<2;$('ctl').hidden=!s.lists.length;$('addmusic').hidden=!!s.lists.length;drawDock()};
+const page=n=>$('pages').children[n].scrollIntoView({inline:'start',block:'nearest'});
+const show=v=>{for(const i of['phone','settings'])$(i).hidden=i!==v;$('pages').inert=v!=='home';$('dots').hidden=v!=='home';if(v==='home')page(0)};
+const dots=()=>{const n=Math.round($('pages').scrollLeft/$('pages').clientWidth);[...$('dots').children].forEach((b,i)=>b.setAttribute('aria-current',i===n))};
+const code=link=>{
+ try{const q=qrcode(0,'M');q.addData(link);q.make();const n=q.getModuleCount();let d='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;
+  $('qr').innerHTML=`<svg viewBox="-2 -2 ${n+4} ${n+4}" shape-rendering="crispEdges" role="img" aria-label="Code that opens this link on a phone"><path fill="#000" d="${d}"/></svg>`}
+ catch(e){$('qr').textContent='The code could not be made. Check the iPad\'s internet, or type the address on your phone.'}
+ $('route').showModal()};
+const go=t=>{
+ const link=url(t.q,t.near);
+ $('r-name').textContent=t.name;$('r-addr').textContent=t.near?'Search near your phone':t.q===t.name?'':t.q;$('r-open').href=link;
+ if(s.mode==='ipad'){$('r-open').click();return}
+ $('r-help').textContent='Point your phone\'s camera at the code and tap the link. The route opens on your phone, which has GPS.';$('r-open').hidden=false;
+ code(link)};
+const tick=()=>{const d=new Date();$('clock').textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[ap]\.?m\.?$/i,'');$('date').textContent=d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})};
+document.addEventListener('click',e=>{
+ if(e.target===$('route')){$('route').close();return}
+ const b=e.target.closest('a,button');if(!b)return;const d=b.dataset;
+ if(d.go)show(d.go);
+ else if(d.page)page(+d.page);
+ else if(d.to)go(targets()[+d.to]);
+ else if(d.set){show('settings');$(d.set==='contacts'?'p-name':'set-'+d.set).focus()}
+ else if(d.app){s.recent=[d.app,...s.recent.filter(i=>i!==d.app)].slice(0,3);save();setTimeout(drawDock,400)}
+ else if(d.pick){s.hide=s.hide.includes(d.pick)?s.hide.filter(i=>i!==d.pick):[...s.hide,d.pick];save();draw()}
+ else if(d.del){s[d.del].splice(+d.i,1);save();draw();if(d.del==='lists')load(false)}
+});
+$('r-done').addEventListener('click',()=>$('route').close());
+$('pages').addEventListener('scroll',dots,{passive:true});
+for(const [id,k] of[['dest','dest'],['set-home','home'],['set-work','work'],['set-mode','mode'],['set-map','map']]){$(id).value=s[k];$(id).addEventListener('input',e=>{s[k]=e.target.value;save();if(k!=='dest')draw()})}
+$('find').addEventListener('submit',e=>{e.preventDefault();const q=$('dest').value.trim();$('dest').blur();if(q)go({name:q,q})});
+const adder=(form,a,b,run)=>$(form).addEventListener('submit',e=>{e.preventDefault();const n=$(a).value.trim(),bad=run(n,$(b).value.trim());if(bad){say(bad);return}say(n+' added.');save();e.target.reset();draw()});
+adder('add-place','l-name','l-addr',(name,addr)=>{if(!name||!addr)return'Enter a name and an address for the place.';s.places.push({name,addr})});
+adder('add-person','p-name','p-num',(name,num)=>{if(!name||num.replace(/\D/g,'').length<3)return'Enter a name and a phone number.';s.people.push({name,num})});
+adder('add-app','a-name','a-url',(name,u)=>{if(u&&!/^[a-z]+:/i.test(u))u='https://'+u;try{const x=new URL(u);if(!name||!/^https?:$/.test(x.protocol))throw 0;s.apps.push({id:'x'+Date.now(),name,c:'#46606f',url:x.href})}catch(e){return'Enter a name and a web link, such as example.com.'}});
+$('full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('Full screen is not available in this browser.')}});
+adder('add-list','set-music','y-url',(name,u)=>{
+ let x;try{x=new URL(/^https?:/i.test(u)?u:'https://'+u)}catch(e){}
+ const ok=x&&/(^|\.)(youtube\.com|youtu\.be)$/.test(x.hostname),clean=v=>/^[\w-]{2,80}$/.test(v||'')?v:'';
+ const list=ok&&clean(x.searchParams.get('list')),video=ok&&clean(x.searchParams.get('v')||(x.hostname.endsWith('youtu.be')?x.pathname.slice(1):''));
+ if(!name||!list&&!video)return'Enter a name and a YouTube playlist or video link.';
+ if(list==='LM'||list==='WL')return'YouTube keeps Liked Music and Watch Later private. Make a public or unlisted playlist and use that.';
+ s.lists.push(list?{name,list}:{name,video});s.list=s.lists.length-1;setTimeout(()=>load(false))});
+
+// Music: YouTube's own player, controlled by the big buttons.
+let yt=null,ytReady=false,want=null,skips=0;
+const P={play:'<path d="M6 4v16l14-8z"/>',pause:'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'};
+const playing=on=>{$('play').innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor">${on?P.pause:P.play}</svg>`;$('play').setAttribute('aria-label',on?'Pause':'Play')};
+const cue=()=>{if(!ytReady||!want)return;const {l,go}=want;want=null;
+ if(l.list)yt[go?'loadPlaylist':'cuePlaylist']({listType:'playlist',list:l.list});else yt[go?'loadVideoById':'cueVideoById'](l.video)};
+const load=go=>{const l=s.lists[s.list];playing(false);
+ if(!l){if(ytReady)yt.stopVideo();$('ytempty').hidden=false;$('song').textContent='No music yet';$('artist').textContent='';return}
+ $('ytempty').hidden=true;$('song').textContent=l.name;$('artist').textContent='Ready to play';skips=0;want={l,go};
+ if(yt){cue();return}
+ yt={};window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('ytp',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin},events:{
+  onReady:()=>{ytReady=true;cue()},
+  onStateChange:e=>{const on=e.data===1;playing(on||e.data===3);const v=yt.getVideoData?.();if(v?.title){$('song').textContent=v.title;$('artist').textContent=(v.author||'').replace(/ - Topic$/,'')}if(on)skips=0},
+  onError:()=>{if(s.lists[s.list]?.list&&skips++<8){$('artist').textContent='That song can\'t play here. Skipping.';yt.nextVideo()}else $('artist').textContent='This can\'t play here. Check that the playlist is public or unlisted.'}}})};
+ const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';t.onerror=()=>{yt=null;$('artist').textContent='YouTube did not load. Check the internet.'};document.head.append(t)};
+$('play').addEventListener('click',()=>{if(!ytReady)return;yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo();
+ setTimeout(()=>{if(yt.getPlayerState()===5||yt.getPlayerState()===-1)$('artist').textContent='Tap the video once to start.'},2500)});
+$('next').addEventListener('click',()=>ytReady&&yt.nextVideo());$('prev').addEventListener('click',()=>ytReady&&yt.previousVideo());
+$('lists').addEventListener('change',e=>{s.list=+e.target.value;save();load(true)});
+
+// Map: the phone's GPS wins over the iPad's rough Wi-Fi position.
+let map=null,dot=null,follow=true,lastPhone=0,lastAny=0,watch=null;
+const locate=(p,src)=>{
+ if(![p.lat,p.lng].every(Number.isFinite)||Math.abs(p.lat)>90||Math.abs(p.lng)>180)return;
+ const now=Date.now();if(src==='phone')lastPhone=now;else if(now-lastPhone<15000)return;
+ lastAny=now;s.last=[p.lat,p.lng];
+ $('mstat').textContent=src==='phone'?'Phone GPS':'Rough position from iPad'+(p.acc?`, within ${p.acc<1000?Math.round(p.acc)+' m':(p.acc/1000).toFixed(1)+' km'}`:'');
+ const kmh=Number.isFinite(p.speed)&&p.speed>=0&&src==='phone'?Math.round(p.speed*3.6):null;$('speed').hidden=kmh===null;$('speed').textContent=kmh+' km/h';
+ if(!map)return;
+ const head=Number.isFinite(p.head)&&p.speed>1?p.head:null;
+ if(!dot)dot=L.marker(s.last,{icon:L.divIcon({className:'',html:'<div class="me"><i hidden></i></div>',iconSize:[34,34]}),interactive:false,keyboard:false}).addTo(map);
+ dot.setLatLng(s.last);const el=dot.getElement()?.querySelector('.me');if(el){el.classList.remove('old');const i=el.firstChild;i.hidden=head===null;i.style.transform=`rotate(${head||0}deg)`}
+ if(follow)map.setView(s.last,Math.max(map.getZoom(),src==='phone'?16:13),{animate:map.getZoom()>=13})};
+const read=c=>({lat:c.latitude,lng:c.longitude,acc:c.accuracy,speed:c.speed,head:c.heading});
+const own=()=>{if(watch!==null||!navigator.geolocation)return;watch=navigator.geolocation.watchPosition(g=>{s.gps=true;locate(read(g.coords),'ipad')},e=>{navigator.geolocation.clearWatch(watch);watch=null;if(Date.now()-lastPhone>15000)$('mstat').textContent=e.code===1?'Location is off for this page':'No position found'},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
+const setFollow=on=>{follow=on;$('m-me').classList.toggle('on',on)};
+$('m-me').addEventListener('click',()=>{setFollow(true);own();if(map&&s.last)map.setView(s.last,Math.max(map.getZoom(),15))});
+setInterval(()=>{if(lastAny&&Date.now()-lastAny>20000){$('mstat').textContent='Position is old. Check the phone.';$('speed').hidden=true;dot?.getElement()?.querySelector('.me').classList.add('old');if(s.gps)own()}save()},10000);
+
+// Phone link: the random room name is the secret, and the location goes from phone to iPad.
+let peer=null;
+const listen=()=>{if(peer||!window.Peer)return;
+ peer=new Peer(s.room);
+ peer.on('connection',c=>{c.on('open',()=>{$('mstat').textContent='Phone connected';if($('route').open)$('route').close()});c.on('data',d=>{if(d&&typeof d==='object'){locate({lat:d.lat,lng:d.lng,acc:d.acc,speed:d.speed,head:d.head},'phone')}})});
+ peer.on('disconnected',()=>setTimeout(()=>{if(peer&&!peer.destroyed)try{peer.reconnect()}catch(e){}},3000));
+ peer.on('error',e=>{if(e.type==='unavailable-id'||peer.destroyed){peer.destroy();peer=null;setTimeout(listen,5000)}})};
+$('m-phone').addEventListener('click',()=>{
+ if(!s.room){s.room='carhome-'+[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');save()}
+ listen();$('r-name').textContent='Use phone GPS';$('r-addr').textContent='';$('r-help').textContent='Scan this with your phone, then tap Start sharing. Keep that page open on the phone. Don\'t share this code with anyone.';$('r-open').hidden=true;
+ code(location.origin+location.pathname+'#gps-'+s.room)});
+const sender=room=>{
+ $('gps').hidden=false;$('shell').hidden=true;let p=null,c=null,on=false,retry;
+ const st=t=>$('g-state').textContent=t;
+ const dial=()=>{clearTimeout(retry);if(!on)return;c?.close();const n=c=p.connect(room,{reliable:true});st('Looking for the iPad…');
+  retry=setTimeout(()=>{if(!n.open)dial()},8000);n.on('open',()=>st('Sharing with the iPad. Keep this page open.'));n.on('close',()=>{if(on&&n===c){st('Lost the iPad. Trying again…');retry=setTimeout(dial,3000)}})};
+ $('g-go').addEventListener('click',()=>{if(on){location.reload();return}
+  if(!window.Peer||!navigator.geolocation){st('This browser can\'t share its location.');return}
+  on=true;$('g-go').textContent='Stop sharing';awake();p=new Peer();p.on('open',dial);
+  p.on('disconnected',()=>setTimeout(()=>{try{p.reconnect()}catch(e){}},3000));
+  p.on('error',e=>{if(e.type==='peer-unavailable'){st('The iPad isn\'t ready. Open the car screen there.');clearTimeout(retry);retry=setTimeout(dial,4000)}});
+  navigator.geolocation.watchPosition(g=>{if(c?.open)c.send(read(g.coords))},e=>st(e.code===1?'Allow location for this page, then try again.':'Waiting for GPS…'),{enableHighAccuracy:true,maximumAge:0,timeout:20000})})};
+
+let lock=null;
+const awake=async()=>{try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake()});document.addEventListener('click',awake);
+
+const room=location.hash.match(/^#gps-(carhome-[0-9a-f]{24})$/)?.[1];
+draw();show('home');dots();tick();setInterval(tick,5000);playing(false);
+if(room)sender(room);
+else{
+ if(window.L){map=L.map('map',{zoomControl:false,attributionControl:true}).setView(s.last||[20,0],s.last?14:2);map.attributionControl.setPrefix(false);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+  L.control.zoom({position:'bottomright'}).addTo(map);map.on('dragstart',()=>setFollow(false));new ResizeObserver(()=>map.invalidateSize()).observe($('map'))}
+ else $('mstat').textContent='The map did not load';
+ setFollow(true);if(s.gps)own();if(s.room)listen();load(false)}
+}
+</script>
+</body>
+</html>
